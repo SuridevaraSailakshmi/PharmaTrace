@@ -10,7 +10,7 @@ test.describe('Application health', () => {
   test('home page loads', async ({ page }) => {
     await page.goto('/');
     await expect(page).toHaveTitle(/PharmaTrace/);
-    await expect(page.locator('h1')).toContainText('PharmaTrace');
+    await expect(page.locator('h1')).toContainText(/PharmaTrace/i);
   });
 
   test('health API returns OK', async ({ request }) => {

@@ -46,6 +46,9 @@ const ROLE_PERMISSIONS: Record<AppRole, readonly PermissionId[]> = {
     // Settings
     'settings.view',
     'settings.edit',
+    // Master Data
+    'master_data.view',
+    'master_data.manage',
   ],
   WORKER: [
     // Forms — view only (to fill submissions)
@@ -57,6 +60,8 @@ const ROLE_PERMISSIONS: Record<AppRole, readonly PermissionId[]> = {
     'qr.print',
     // SSCC — view only
     'sscc.view',
+    // Master Data — read authorized master records
+    'master_data.view',
   ],
 };
 

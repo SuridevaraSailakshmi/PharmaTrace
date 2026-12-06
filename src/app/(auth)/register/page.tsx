@@ -4,26 +4,35 @@ import { useActionState, useState } from 'react';
 import { register } from './actions';
 import Link from 'next/link';
 import { useFormStatus } from 'react-dom';
-import { Shield, Eye, EyeOff, Hexagon, CheckCircle2 } from 'lucide-react';
+import { Shield, Eye, EyeOff, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { AlertBanner } from '@/components/ui/alert';
+import { AuthSplitShell } from '@/components/layout/AuthSplitShell';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
   return (
-    <button
+    <Button
       type="submit"
       disabled={pending}
-      className="w-full flex justify-center py-2 px-4 border border-transparent rounded bg-primary text-sm font-medium text-primary-foreground hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-ring disabled:opacity-50 transition-colors shadow-sm"
+      variant="gold"
+      size="lg"
+      className="w-full text-xs uppercase tracking-wider font-bold"
     >
       {pending ? (
         <span className="flex items-center gap-2">
-          <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-          </svg>
-          Registering...
+          <span className="h-4 w-4 rounded-full border-2 border-[#001840] border-t-transparent animate-spin" />
+          Creating Account...
         </span>
-      ) : 'Sign up'}
-    </button>
+      ) : (
+        <>
+          <span>Register Account</span>
+          <ArrowRight className="h-4 w-4" />
+        </>
+      )}
+    </Button>
   );
 }
 
@@ -38,168 +47,118 @@ export default function RegisterPage() {
   }, { error: null, success: false, autoActivated: false });
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-background">
-      {/* Left Branding Panel */}
-      <div className="hidden md:flex flex-1 flex-col bg-primary text-primary-foreground relative overflow-hidden">
-        <div 
-          className="absolute inset-0 opacity-[0.03] pointer-events-none" 
-          style={{ backgroundImage: 'linear-gradient(#ffffff 1px, transparent 1px), linear-gradient(90deg, #ffffff 1px, transparent 1px)', backgroundSize: '40px 40px' }}
-        />
-        
-        <div className="flex-1 flex flex-col justify-center px-12 lg:px-24 xl:px-32 relative z-10">
-          <div className="flex items-center gap-2 mb-10">
-            <Hexagon className="h-6 w-6 text-white opacity-90" />
-            <h1 className="text-2xl font-semibold tracking-tight">PharmaTrace</h1>
+    <AuthSplitShell
+      brandSubtitle="PERSONNEL ENROLLMENT"
+      brandEyebrow="ORGANIZATIONAL ACCESS"
+      brandTitle={
+        <>
+          Join the PharmaTrace <br />
+          <span className="text-[#D9C59A] italic font-display">Workspace.</span>
+        </>
+      }
+      brandDescription="Register operator credentials to access GS1 traceability and label generation workflows."
+      brandHighlights={
+        <div className="p-3 rounded-lg bg-white/[0.06] border border-[#D9C59A]/30 text-[11px] text-slate-200 space-y-1">
+          <div className="font-bold text-[#D9C59A] flex items-center gap-1.5">
+            <Shield className="h-3.5 w-3.5 shrink-0" />
+            <span>Clearance Policy Notice</span>
           </div>
-
-          <div className="max-w-md">
-            <h2 className="text-3xl font-medium tracking-tight mb-4">
-              Join PharmaTrace
-            </h2>
-            <p className="text-primary-foreground/80 text-base leading-relaxed font-light">
-              Register for an account to access the pharmaceutical traceability platform. All new accounts require administrator verification before access is granted.
-            </p>
+          <p className="leading-relaxed text-slate-300">
+            New accounts may require administrator approval before operational permissions are activated.
+          </p>
+        </div>
+      }
+      formTitle="Create Account"
+      formDescription="Register an operator account for traceability workflows."
+    >
+      {state?.success ? (
+        <div className="text-center space-y-4 py-4">
+          <div className="w-12 h-12 rounded-full bg-[var(--color-success-bg)] border border-[var(--color-success-border)] text-[var(--color-success)] flex items-center justify-center mx-auto">
+            <CheckCircle2 className="h-6 w-6" />
+          </div>
+          <h3 className="text-lg font-bold text-[#001840]">Registration Successful</h3>
+          <p className="text-sm text-[var(--color-text-muted)] leading-relaxed">
+            {state.autoActivated
+              ? 'Your account is active. You can sign in now.'
+              : 'Your account has been registered and is awaiting administrator authorization.'}
+          </p>
+          <div className="pt-2">
+            <Button asChild variant="gold" size="lg" className="w-full">
+              <Link href="/login">Proceed to Sign In</Link>
+            </Button>
           </div>
         </div>
-      </div>
-
-      {/* Right Register Panel */}
-      <div className="flex-1 flex items-center justify-center p-8 sm:p-12">
-        <div className="w-full max-w-[360px] space-y-8">
-          
-          <div className="md:hidden flex items-center gap-2 mb-8">
-            <Hexagon className="h-6 w-6 text-primary" />
-            <h1 className="text-xl font-semibold tracking-tight text-foreground">PharmaTrace</h1>
-          </div>
-
-          <div>
-            <h2 className="text-xl font-medium text-foreground tracking-tight">Create an account</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Enter your details to register.
-            </p>
-          </div>
-          
-          {state?.success ? (
-            <div className="mt-8 space-y-6">
-              <div className="bg-green-50 border border-green-200 p-4 rounded-md text-sm text-green-800 flex flex-col items-center gap-3 text-center">
-                <CheckCircle2 className="h-8 w-8 text-green-600" />
-                <div>
-                  <p className="font-medium text-base mb-1">Registration Successful!</p>
-                  {state.autoActivated ? (
-                    <p>Your admin account has been created and activated automatically since you are the first administrator. You can now log in.</p>
-                  ) : (
-                    <p>Your account has been created and is currently pending administrator verification. You will be able to log in once your account is activated.</p>
-                  )}
-                </div>
-              </div>
-              <div className="pt-2">
-                <Link href="/login" className="w-full flex justify-center py-2 px-4 border border-input rounded bg-surface text-sm font-medium text-foreground hover:bg-muted transition-colors shadow-sm">
-                  Return to login
-                </Link>
-              </div>
-            </div>
-          ) : (
-            <form className="mt-8 space-y-6" action={formAction}>
-              {state?.error && (
-                <div className="bg-error-bg border border-error-border p-3 rounded text-sm text-error flex items-start gap-2.5">
-                  <Shield className="h-4 w-4 shrink-0 mt-0.5" />
-                  <p>{state.error}</p>
-                </div>
-              )}
-              
-              <div className="space-y-4">
-                <div className="space-y-1.5">
-                  <label htmlFor="fullName" className="block text-sm font-medium text-foreground">
-                    Full Name
-                  </label>
-                  <input
-                    id="fullName"
-                    name="fullName"
-                    type="text"
-                    autoComplete="name"
-                    required
-                    className="appearance-none block w-full px-3 py-2 border border-input rounded bg-surface text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-ring sm:text-sm transition-colors"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label htmlFor="email" className="block text-sm font-medium text-foreground">
-                    Email
-                  </label>
-                  <input
-                    id="email"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    required
-                    className="appearance-none block w-full px-3 py-2 border border-input rounded bg-surface text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-ring sm:text-sm transition-colors"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label htmlFor="password" className="block text-sm font-medium text-foreground">
-                    Password
-                  </label>
-                  <div className="relative">
-                    <input
-                      id="password"
-                      name="password"
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="new-password"
-                      required
-                      minLength={6}
-                      className="appearance-none block w-full px-3 py-2 border border-input rounded bg-surface text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-ring sm:text-sm transition-colors pr-10"
-                    />
-                    <button 
-                      type="button" 
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute inset-y-0 right-0 pr-3 flex items-center text-muted-foreground hover:text-foreground"
-                      aria-label={showPassword ? "Hide password" : "Show password"}
-                    >
-                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label htmlFor="roleId" className="block text-sm font-medium text-foreground">
-                    Role Requested
-                  </label>
-                  <select
-                    id="roleId"
-                    name="roleId"
-                    required
-                    defaultValue="WORKER"
-                    className="appearance-none block w-full px-3 py-2 border border-input rounded bg-surface text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-ring sm:text-sm transition-colors"
-                  >
-                    <option value="WORKER">Worker</option>
-                    <option value="ADMIN">Administrator</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="pt-2">
-                <SubmitButton />
-              </div>
-
-              <div className="text-center mt-4">
-                <p className="text-sm text-muted-foreground">
-                  Already have an account?{' '}
-                  <Link href="/login" className="font-medium text-primary hover:underline">
-                    Sign in
-                  </Link>
-                </p>
-              </div>
-            </form>
+      ) : (
+        <form className="space-y-3" action={formAction}>
+          {state?.error && (
+            <AlertBanner variant="error" title="Registration Error">
+              {state.error}
+            </AlertBanner>
           )}
-          
-          <div className="pt-6 text-center">
-             <p className="text-[11px] text-muted-foreground uppercase tracking-wide">
-               Authorized organizational access only
-             </p>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="fullName">Full Name</Label>
+            <Input
+              id="fullName"
+              name="fullName"
+              type="text"
+              required
+              placeholder="Full name"
+            />
           </div>
-        </div>
-      </div>
-    </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="email">Email</Label>
+            <Input
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              required
+              placeholder="name@company.com"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="password">Password</Label>
+            <div className="relative">
+              <Input
+                id="password"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                required
+                placeholder="Create password"
+                className="pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute inset-y-0 right-0 pr-3 flex items-center text-[var(--color-text-muted)] hover:text-[#001840] cursor-pointer"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+
+          <div className="pt-1">
+            <SubmitButton />
+          </div>
+
+          <div className="text-center pt-3 border-t border-[var(--color-border-subtle)]">
+            <p className="text-xs text-[var(--color-text-muted)]">
+              Already registered?{' '}
+              <Link
+                href="/login"
+                className="font-bold text-[#001840] hover:text-[var(--color-accent-accessible)] transition-colors"
+              >
+                Sign in
+              </Link>
+            </p>
+          </div>
+        </form>
+      )}
+    </AuthSplitShell>
   );
 }

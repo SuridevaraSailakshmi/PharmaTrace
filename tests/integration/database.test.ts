@@ -73,10 +73,10 @@ describe('Database Architecture & Rules', () => {
 
   describe('Foreign Key Constraints', () => {
     it.skipIf(!isDbRunning)('should prevent invalid foreign-key relationships', async () => {
-      // Attempting to insert a form_version with a non-existent form_id should fail
-      const { error } = await supabase.from('form_versions').insert({
-        form_id: '00000000-0000-0000-0000-000000000000',
-        version_number: 1
+      // Attempting to insert a product_reference with a non-existent submission_id should fail
+      const { error } = await supabase.from('product_references').insert({
+        code: 'PRC-TEST-000000',
+        submission_id: '00000000-0000-0000-0000-000000000000'
       });
       
       if (error && error.code !== 'ECONNREFUSED') {

@@ -8,8 +8,8 @@ test.describe('PharmaTrace Routing & UI Integration', () => {
 
   test('ADMIN can access all routes', async ({ page }) => {
     await page.goto('/login');
-    await page.fill('input[type="email"]', 'admin@pharmatrace.local');
-    await page.fill('input[type="password"]', 'admin123!');
+    await page.fill('input[type="email"]', 'admin@pharmatrace.com');
+    await page.fill('input[type="password"]', 'Password@123');
     await page.click('button[type="submit"]');
 
     // Dashboard
@@ -18,6 +18,10 @@ test.describe('PharmaTrace Routing & UI Integration', () => {
     // Admin Forms
     await page.goto('/admin/forms');
     await expect(page).toHaveURL(/.*\/admin\/forms/);
+
+    // Admin Master Data
+    await page.goto('/admin/master-data');
+    await expect(page).toHaveURL(/.*\/admin\/master-data/);
     
     // Admin Users
     await page.goto('/admin/users');
@@ -34,8 +38,8 @@ test.describe('PharmaTrace Routing & UI Integration', () => {
 
   test('WORKER can access worker routes but denied admin routes', async ({ page }) => {
     await page.goto('/login');
-    await page.fill('input[type="email"]', 'worker@pharmatrace.local');
-    await page.fill('input[type="password"]', 'worker123!');
+    await page.fill('input[type="email"]', 'worker@pharmatrace.com');
+    await page.fill('input[type="password"]', 'Password@123');
     await page.click('button[type="submit"]');
 
     // Dashboard
@@ -52,6 +56,11 @@ test.describe('PharmaTrace Routing & UI Integration', () => {
     // Should be redirected from Admin forms
     await page.goto('/admin/forms');
     await expect(page).not.toHaveURL(/.*\/admin\/forms/);
+    await expect(page).toHaveURL(/.*\/dashboard/);
+
+    // Should be redirected from Admin Master Data
+    await page.goto('/admin/master-data');
+    await expect(page).not.toHaveURL(/.*\/admin\/master-data/);
     await expect(page).toHaveURL(/.*\/dashboard/);
   });
 });

@@ -1,12 +1,17 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Printer, ArrowLeft } from 'lucide-react';
+import { StatusBadge } from '@/components/ui/status-badge';
+import { Printer, ArrowLeft, FileText, Download } from 'lucide-react';
 import Link from 'next/link';
-import { LabelRenderer } from '@/components/qr/LabelRenderer';
-import { useRef } from 'react';
+import { LabelPreviewFrame } from '@/components/qr/LabelPreviewFrame';
+import { exportLabelAsPng } from '@/lib/qr/export-label-png';
+import { PageHeader } from '@/components/ui/page-header';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { DimensionalIcon } from '@/components/ui/dimensional-icon';
+import { FormSkeleton } from '@/components/ui/skeleton-loader';
+import { EmptyState } from '@/components/ui/empty-state';
 
 interface FormField {
   label: string;
@@ -25,6 +30,14 @@ interface HistoryRecord {
   fields: FormField[];
   payload: Record<string, unknown>;
   createdByName?: string;
+  container?: {
+    id: string;
+    container_no: string;
+    gross_weight: number;
+    tare_weight: number;
+    net_weight: number;
+    weight_unit: string;
+  } | null;
 }
 
 export default function HistoryDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -32,36 +45,8 @@ export default function HistoryDetailPage({ params }: { params: Promise<{ id: st
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [svgUrl, setSvgUrl] = useState<string | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
-  const [scaledHeight, setScaledHeight] = useState('auto');
   const labelRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!record || !containerRef.current) return;
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        const padding = window.innerWidth >= 640 ? 64 : 32;
-        const availableWidth = entry.contentRect.width - padding;
-        if (availableWidth > 0 && availableWidth < 800) {
-          const newScale = availableWidth / 800;
-          setScale(newScale);
-          if (labelRef.current) {
-            // we need to include the vertical padding in the total height of the padded wrapper!
-            // p-4 = 16px padding (32px total vertical), sm:p-8 = 32px padding (64px total vertical)
-            const paddingY = window.innerWidth >= 640 ? 64 : 32;
-            const scaledLabelHeight = labelRef.current.offsetHeight * newScale;
-            setScaledHeight(`${scaledLabelHeight + paddingY}px`);
-          }
-        } else {
-          setScale(1);
-          setScaledHeight('auto');
-        }
-      }
-    });
-    observer.observe(containerRef.current);
-    return () => observer.disconnect();
-  }, [record]);
 
   const fetchRecord = async (id: string) => {
     try {
@@ -98,75 +83,183 @@ export default function HistoryDetailPage({ params }: { params: Promise<{ id: st
     window.print();
   };
 
-  if (isLoading) return <div className="p-8 text-center text-[var(--color-text-muted)]">Loading Traceability Record...</div>;
-  if (error) return <div className="p-8 text-center text-red-600">{error}</div>;
-  if (!record) return <div className="p-8 text-center">Record not found.</div>;
-
-  const payloadData = record.fields.reduce((acc, field) => {
-    if (field.fieldType !== 'system_generated') {
-      acc[field.fieldKey] = field.value || '';
+  const downloadRecordPng = async () => {
+    if (!labelRef.current || !record) return;
+    try {
+      await exportLabelAsPng(labelRef.current, `${record.productReferenceCode}_Label.png`);
+    } catch (err) {
+      console.error('Failed to generate label image', err);
     }
-    return acc;
-  }, {} as Record<string, string | number>);
+  };
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          eyebrow="SERIALIZATION INSPECTION"
+          title="Loading Traceability Record..."
+          description="Retrieving traceability audit record..."
+          icon="history"
+        />
+        <FormSkeleton />
+      </div>
+    );
+  }
+
+  if (error || !record) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          eyebrow="INSPECTION ERROR"
+          title="Record Not Found"
+          description="Could not locate the requested traceability record."
+          icon="history"
+        />
+        <EmptyState
+          icon="search"
+          title="Traceability Record Missing"
+          description={error || 'The requested record identifier does not exist or has been archived.'}
+          action={
+            <Button asChild variant="gold">
+              <Link href="/history">Back to History</Link>
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+
+  const labelPayloadData = (() => {
+    if (!record) return {};
+    const nested =
+      record.payload && typeof record.payload.data === 'object' && record.payload.data !== null
+        ? (record.payload.data as Record<string, string | number>)
+        : {};
+    const fromFields: Record<string, string | number> = {};
+    for (const f of record.fields || []) {
+      if (f.fieldKey && f.value !== undefined && f.value !== null) {
+        fromFields[f.fieldKey] = f.value;
+      }
+    }
+    return {
+      ...fromFields,
+      ...nested,
+      ...(record.container?.weight_unit ? { weight_unit: record.container.weight_unit } : {}),
+    };
+  })();
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 print:space-y-4">
-      <div className="no-print mb-6">
-        <Button variant="ghost" asChild>
+    <div className="space-y-4 lg:space-y-5 animate-in fade-in duration-300">
+      <PageHeader
+        eyebrow="SERIALIZATION AUDIT RECORD"
+        title={`PRC: ${record.productReferenceCode}`}
+        description={`${record.form?.name || 'Traceability Form'} • ${new Date(record.createdAt).toLocaleString()}`}
+        icon="history"
+        iconVariant="gold"
+      >
+        <Button asChild variant="outline" size="sm">
           <Link href="/history">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to History
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Ledger</span>
           </Link>
         </Button>
-      </div>
+        <Button onClick={downloadRecordPng} variant="outline" size="sm">
+          <Download className="h-3.5 w-3.5" />
+          <span>Download PNG</span>
+        </Button>
+        <Button onClick={printRecord} variant="gold" size="sm">
+          <Printer className="h-3.5 w-3.5" />
+          <span>Print Label</span>
+        </Button>
+      </PageHeader>
 
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b pb-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Traceability Record</h1>
-          <p className="text-[var(--color-text-muted)] text-sm mt-1">
-            Generated {new Date(record.createdAt).toLocaleString()} by <span className="font-semibold text-foreground">{record.createdByName || 'Unknown'}</span>
-          </p>
-        </div>
-        <div className="flex items-center gap-4">
-          <Badge variant={record.status === 'GENERATED' ? 'default' : 'destructive'} className="text-sm">
-            {record.status}
-          </Badge>
-          <div className="no-print flex gap-2">
-            <Button variant="outline" size="sm" onClick={printRecord}>
-              <Printer className="h-4 w-4 mr-2" />
-              Print
-            </Button>
+      {/* Top Overview Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+        <Card className="p-3.5 flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1 space-y-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)] block">
+              Product Reference Code
+            </span>
+            <span className="inline-block font-mono font-bold text-xs text-[#001840] bg-[var(--color-bg-secondary)] px-2 py-0.5 rounded border border-[var(--color-border)] break-all">
+              {record.productReferenceCode}
+            </span>
           </div>
-        </div>
-      </div>
+          <DimensionalIcon name="qr" variant="navy" size="md" className="shrink-0" />
+        </Card>
 
-        {/* Document Label Render */}
-        <div className="md:col-span-3 mt-4">
-          <h2 className="text-lg font-bold tracking-tight mb-4 no-print">Generated Traceability Document</h2>
-          <div 
-            ref={containerRef}
-            className="bg-[var(--color-bg-secondary)] p-0 sm:p-0 rounded-xl shadow-inner border border-slate-200 print-mode overflow-hidden max-w-full flex justify-center"
-          >
-            {/* The outer div has the padded layout and dynamic height that includes padding */}
-            <div className="w-full p-4 sm:p-8 flex justify-center" style={{ height: scale < 1 ? scaledHeight : 'auto' }}>
-              <div 
-                className="origin-top" 
-                style={{ 
-                  transform: `scale(${scale})`, 
-                  width: '800px'
-                }}
-              >
-                <div ref={labelRef} className="bg-white inline-block shadow-lg ring-1 ring-slate-900/5">
-                  <LabelRenderer 
-                    qrSvg={svgUrl || ''}
-                    prc={record.productReferenceCode}
-                    payloadData={payloadData}
-                  />
-                </div>
-              </div>
+        <Card className="p-3.5 flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1 space-y-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)] block">
+              Logistics Unit (SSCC-18)
+            </span>
+            <span className="font-mono font-bold text-xs text-[var(--color-accent-accessible)] break-all block">
+              {record.sscc || 'N/A'}
+            </span>
+          </div>
+          <DimensionalIcon name="sscc" variant="royal" size="md" className="shrink-0" />
+        </Card>
+
+        <Card className="p-3.5 flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1 space-y-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)] block">
+              Verification Status
+            </span>
+            <div>
+              <StatusBadge status={record.status} />
             </div>
           </div>
+          <DimensionalIcon name="shield" variant="emerald" size="md" className="shrink-0" />
+        </Card>
+      </div>
+
+      {/* Main Inspection Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+        <div className="lg:col-span-1 space-y-4">
+          <Card className="overflow-hidden">
+            <CardHeader className="bg-[var(--color-bg-secondary)] border-b border-[var(--color-border-subtle)] py-3 px-4">
+              <CardTitle className="text-[11px] font-bold uppercase tracking-wider text-[#001840] flex items-center gap-1.5">
+                <FileText className="h-3.5 w-3.5 text-[var(--color-accent-accessible)]" />
+                <span>Serialized Attributes</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-4 divide-y divide-[var(--color-border-subtle)]">
+              {record.fields?.map((f) => (
+                <div key={f.fieldKey} className="py-2 first:pt-0 last:pb-0 flex flex-col gap-0.5">
+                  <span className="text-[10px] font-bold text-[var(--color-text-muted)] uppercase tracking-wide">
+                    {f.label}
+                  </span>
+                  <span className="text-xs font-semibold text-[#001840] break-words leading-snug">
+                    {f.value || String(record.payload[f.fieldKey] || '—')}
+                  </span>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
         </div>
+
+        {/* Right Column: Physical Label Preview Canvas */}
+        <div className="lg:col-span-2">
+          <div className="card-3d p-3.5 sm:p-4 bg-white">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-[var(--color-border-subtle)]">
+              <span className="text-[11px] font-bold text-[#001840] uppercase tracking-wider">
+                Standard GS1 Physical Label Rendering
+              </span>
+              <span className="text-[10.5px] font-mono text-[var(--color-text-muted)]">
+                Scale: {Math.round(scale * 100)}%
+              </span>
+            </div>
+
+            <LabelPreviewFrame
+              prc={record.productReferenceCode}
+              qrSvg={svgUrl || ''}
+              payloadData={labelPayloadData}
+              weightUnit={record.container?.weight_unit}
+              labelRef={labelRef}
+              onScaleChange={setScale}
+            />
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

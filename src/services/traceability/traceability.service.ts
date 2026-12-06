@@ -1,13 +1,18 @@
+import { createHash } from 'crypto';
 import { createClient } from '@/lib/supabase/server';
 import { AuthorizationService } from '@/lib/auth/AuthorizationService';
 import { FormsService } from '../forms/forms.service';
 import { SSCCService } from '../sscc/sscc.service';
 import { QRPayloadService } from '../qr/qr-payload.service';
 import { QRGeneratorService } from '../qr/qr-generator.service';
+import { MasterDataService } from '../master-data/master-data.service';
+import { calculateAndValidateWeights, formatWeightNumber } from '@/lib/validation/weight';
+import type { MasterDataSelection } from '@/types/master-data';
 
 export interface TraceabilityGenerationRequest {
   formId: string;
   formData: Record<string, unknown>;
+  masterDataSelection?: MasterDataSelection;
   idempotencyKey?: string;
   baseUrl?: string;
 }
@@ -21,14 +26,16 @@ export interface TraceabilityGenerationResult {
   qrRepresentationSvg: string; // SVG image
   qrRepresentationPng: string; // PNG base64
   createdAt: string;
+  resolvedFormData?: Record<string, unknown>;
 }
 
 export class TraceabilityService {
   /**
    * Final atomic Traceability Transaction Workflow.
-   * Performs authorization, form validation, and QR preparation before executing a SINGLE atomic
-   * PostgreSQL RPC (`persist_traceability_record`) that increments sequence numbers for PRC & SSCC,
-   * inserts the submission, submission values snapshot, PRC record, SSCC record, QR record, and audit log atomically.
+   * Performs authorization, master-data & weight validation, and QR preparation before executing
+   * a SINGLE atomic PostgreSQL RPC (`persist_traceability_record`) that increments sequence numbers
+   * for PRC & SSCC, inserts the submission, submission values snapshot, PRC record, SSCC record,
+   * QR record, optional container record, and audit log atomically.
    */
   static async submitAndGenerateQr(
     userId: string,
@@ -42,52 +49,87 @@ export class TraceabilityService {
 
     const supabase = await createClient();
 
-    // 2. Idempotency Check
-    const requestHash = JSON.stringify({
+    // 2. Compute canonical request payload + 64-char SHA-256 hash for atomic DB idempotency
+    const cleanIdempotencyKey = request.idempotencyKey?.trim() || undefined;
+    const rawRequestCanonical = JSON.stringify({
       formId: request.formId,
-      formData: request.formData
+      formData: request.formData,
+      ...(request.masterDataSelection ? { masterDataSelection: request.masterDataSelection } : {}),
     });
+    // SHA-256 hex digest is always 64 chars, fitting traceability_idempotency.request_hash VARCHAR(64)
+    const requestHash = createHash('sha256').update(rawRequestCanonical).digest('hex');
 
-    interface IdempotencyClient {
-      from(table: 'traceability_idempotency'): {
-        select(query: string): {
-          eq(col: string, val: string): {
-            eq(col: string, val: string): {
-              single(): Promise<{ data: { request_hash: string; response_payload: TraceabilityGenerationResult } | null }>
-            }
-          }
-        },
-        insert(data: Record<string, unknown>): Promise<void>
+    // 3. Resolve & Validate Master Data + Container + Weights (when masterDataSelection is provided)
+    const effectiveFormData: Record<string, unknown> = { ...request.formData };
+    let resolvedMaster: Awaited<ReturnType<typeof MasterDataService.validateAndResolveSelection>> | null = null;
+
+    if (request.masterDataSelection) {
+      resolvedMaster = await MasterDataService.validateAndResolveSelection(
+        userId,
+        request.masterDataSelection,
+        cleanIdempotencyKey ? { skipDuplicateContainerPrecheck: true } : undefined
+      );
+
+      // Populate authoritative database-backed values server-side so client tampering cannot forge them
+      effectiveFormData.product_name = resolvedMaster.product.productName;
+      effectiveFormData.cas_no = resolvedMaster.product.casNo;
+      effectiveFormData.batch_no = resolvedMaster.batch.batchNo;
+      effectiveFormData.mfg_date = resolvedMaster.batch.mfgDate;
+      effectiveFormData.retest_expiry_date = resolvedMaster.batch.retestExpiryDate;
+      effectiveFormData.license_no = resolvedMaster.license.licenseNo;
+      effectiveFormData.manufactured_by = resolvedMaster.unit.manufacturerName;
+      effectiveFormData.manufacturer_address = resolvedMaster.unit.manufacturerAddress;
+      effectiveFormData.wh_format = resolvedMaster.warehouseFormat.formatCode;
+      effectiveFormData.container_no = request.masterDataSelection.containerNo.trim();
+
+      if (!effectiveFormData.country_of_origin) {
+        effectiveFormData.country_of_origin =
+          resolvedMaster.unitConfig?.defaultCountryOfOrigin ||
+          resolvedMaster.product.defaultCountryOfOrigin ||
+          resolvedMaster.unit.countryOfOrigin ||
+          'India';
       }
-    }
-    const idempotencyClient = supabase as unknown as IdempotencyClient;
+      if (!effectiveFormData.storage) {
+        effectiveFormData.storage =
+          resolvedMaster.unitConfig?.defaultStorage ||
+          resolvedMaster.product.storageConditions ||
+          '';
+      }
 
-    if (request.idempotencyKey) {
-      const { data: existingIdempotency } = await idempotencyClient
-        .from('traceability_idempotency')
-        .select('response_payload,request_hash')
-        .eq('user_id', userId)
-        .eq('idempotency_key', request.idempotencyKey)
-        .single();
-
-      if (existingIdempotency) {
-        if (existingIdempotency.request_hash !== requestHash) {
-          throw new Error('IDEMPOTENCY_CONFLICT: Same key provided with different request payload');
+      effectiveFormData.gross_weight = resolvedMaster.formattedWeights.gross;
+      effectiveFormData.tare_weight = resolvedMaster.formattedWeights.tare;
+      effectiveFormData.net_weight = resolvedMaster.formattedWeights.net;
+    } else {
+      if (await MasterDataService.isMasterDataEnforced()) {
+        throw new Error('Invalid request: Master Data selection (Unit, Product, Batch, License, WH Format, Container) is required.');
+      }
+      if (
+        effectiveFormData.gross_weight !== undefined &&
+        effectiveFormData.tare_weight !== undefined &&
+        String(effectiveFormData.gross_weight).trim() !== '' &&
+        String(effectiveFormData.tare_weight).trim() !== ''
+      ) {
+        // Legacy form submission path (pre-migration): still validate and auto-compute Net Weight = Gross - Tare
+        const weights = calculateAndValidateWeights(
+          effectiveFormData.gross_weight as string | number,
+          effectiveFormData.tare_weight as string | number
+        );
+        if (!weights.valid) {
+          throw new Error(`Invalid weight values: ${weights.error}`);
         }
-        return existingIdempotency.response_payload as TraceabilityGenerationResult;
+        effectiveFormData.net_weight = formatWeightNumber(weights.netWeight);
       }
     }
 
-    // 3. Validate Form (Single Form)
+    // 4. Validate Form (Single Form)
     const formDefinition = await FormsService.getFormById(userId, request.formId);
 
     // Map provided formData to snapshot metadata for persistence.
-    // The historical record is fully self-contained using this metadata.
     const submissionValues: Array<{ field_key: string; label: string; field_type: string; sort_order: number; value: string | null }> = [];
     for (const field of formDefinition.fields) {
       if (field.fieldType === 'system_generated') continue;
 
-      const val = request.formData[field.fieldKey];
+      const val = effectiveFormData[field.fieldKey];
       if (field.isRequired && (val === undefined || val === null || val === '')) {
         throw new Error(`Missing required field: ${field.label}`);
       }
@@ -100,32 +142,37 @@ export class TraceabilityService {
       });
     }
 
-    // 4. Obtain Active SSCC Config
+    // 5. Obtain Active SSCC Config
     const ssccConfig = await SSCCService.getActiveConfiguration();
 
-    // 5. Pre-build template QR Payload with temporary placeholders for memory SVG generation validation
+    // 6. Pre-build template QR Payload with temporary placeholders for memory SVG generation validation
     const tempPrc = 'PRC-9999-999999';
     const tempSscc = '000000000000000000';
     const tempPayloads = QRPayloadService.buildPayload(
       formDefinition,
-      request.formData,
+      effectiveFormData,
       tempPrc,
       tempSscc,
       request.baseUrl
     );
     const qrPayloadObj = JSON.parse(tempPayloads.jsonPayload);
 
-    // 6. Generate QR Images safely in memory before starting DB transaction
+    // Ensure wh_format is preserved inside QR payload data if present even before form_fields sync
+    if (effectiveFormData.wh_format && qrPayloadObj?.data && qrPayloadObj.data.wh_format === undefined) {
+      qrPayloadObj.data.wh_format = String(effectiveFormData.wh_format);
+    }
+
+    // 7. Generate QR Images safely in memory before starting DB transaction
     await QRGeneratorService.generateSvg(tempPayloads.readableText);
     await QRGeneratorService.generatePng(tempPayloads.readableText);
 
-    // 7. Execute Single Atomic DB RPC Transaction
+    // 8. Execute Single Atomic DB RPC Transaction
     interface RpcClient {
       rpc(fn: 'persist_traceability_record', args: Record<string, unknown>): Promise<{ data: string | null, error: Error | null }>
     }
     const rpcClient = supabase as unknown as RpcClient;
 
-    const { data: qrRecordId, error } = await rpcClient.rpc('persist_traceability_record', {
+    const rpcArgs: Record<string, unknown> = {
       p_form_id: request.formId,
       p_user_id: userId,
       p_sscc_config_id: ssccConfig.id,
@@ -134,16 +181,48 @@ export class TraceabilityService {
       p_qr_payload: qrPayloadObj,
       p_qr_payload_version: '1',
       p_submission_values: submissionValues as unknown as Record<string, unknown>
-    });
+    };
 
-    if (error || !qrRecordId) {
-      throw new Error(`Failed to persist traceability record atomically: ${error?.message || 'Empty response'}`);
+    if (request.masterDataSelection && resolvedMaster) {
+      rpcArgs.p_unit_id = resolvedMaster.unit.id;
+      rpcArgs.p_product_id = resolvedMaster.product.id;
+      rpcArgs.p_batch_id = resolvedMaster.batch.id;
+      rpcArgs.p_license_id = resolvedMaster.license.id;
+      rpcArgs.p_wh_format_id = resolvedMaster.warehouseFormat.id;
+      rpcArgs.p_container_no = request.masterDataSelection.containerNo.trim();
+      rpcArgs.p_container_sequence = request.masterDataSelection.containerSequence ?? null;
+      rpcArgs.p_total_containers = request.masterDataSelection.totalContainers ?? resolvedMaster.batch.totalContainers ?? null;
+      rpcArgs.p_gross_weight = resolvedMaster.grossWeight;
+      rpcArgs.p_tare_weight = resolvedMaster.tareWeight;
+      rpcArgs.p_net_weight = resolvedMaster.netWeight;
+      rpcArgs.p_weight_unit = resolvedMaster.weightUnit;
     }
 
-    // Now fetch the created records to return PRC/SSCC
+    if (cleanIdempotencyKey) {
+      rpcArgs.p_idempotency_key = cleanIdempotencyKey;
+      rpcArgs.p_request_hash = requestHash;
+      rpcArgs.p_legacy_request_hash = rawRequestCanonical;
+    }
+
+    const { data: qrRecordId, error } = await rpcClient.rpc('persist_traceability_record', rpcArgs);
+
+    if (error || !qrRecordId) {
+      const msg = error?.message || 'Empty response';
+      if (
+        msg.includes('IDEMPOTENCY_CONFLICT') ||
+        msg.includes('Duplicate container') ||
+        msg.includes('UNAUTHORIZED_UNIT') ||
+        msg.includes('Unauthorized')
+      ) {
+        throw new Error(msg);
+      }
+      throw new Error(`Failed to persist traceability record atomically: ${msg}`);
+    }
+
+    // Fetch authoritative persisted record (converges identical concurrent/replayed requests)
     const { data: qrRecord, error: fetchError } = await (supabase
       .from('qr_records')
-      .select('id, submission_id, created_at, product_references(code), sscc_records(sscc)')
+      .select('id, submission_id, created_at, payload, product_references(code), sscc_records(sscc)')
       .eq('id', qrRecordId)
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .single() as any);
@@ -154,11 +233,18 @@ export class TraceabilityService {
 
     const prcCode = (qrRecord.product_references as unknown as {code: string}).code;
     const ssccCode = (qrRecord.sscc_records as unknown as {sscc: string}).sscc;
+    const storedPayloadData =
+      qrRecord.payload && typeof qrRecord.payload === 'object' && 'data' in qrRecord.payload
+        ? (qrRecord.payload as { data?: Record<string, unknown> }).data
+        : undefined;
+    const authoritativeFormData: Record<string, unknown> = storedPayloadData
+      ? { ...effectiveFormData, ...storedPayloadData }
+      : effectiveFormData;
 
-    // Re-render QR SVGs/PNGs with exact generated PRC & SSCC for return payload
+    // Re-render QR SVGs/PNGs deterministically with exact committed PRC & SSCC
     const finalPayloads = QRPayloadService.buildPayload(
       formDefinition,
-      request.formData,
+      authoritativeFormData,
       prcCode,
       ssccCode,
       request.baseUrl
@@ -167,7 +253,7 @@ export class TraceabilityService {
     const finalSvg = await QRGeneratorService.generateSvg(finalPayloads.readableText);
     const finalPng = await QRGeneratorService.generatePng(finalPayloads.readableText);
 
-    const result: TraceabilityGenerationResult = {
+    return {
       qrRecordId: qrRecord.id,
       submissionId: qrRecord.submission_id,
       productReferenceCode: prcCode,
@@ -175,21 +261,8 @@ export class TraceabilityService {
       qrPayload: finalPayloads.jsonPayload,
       qrRepresentationSvg: finalSvg.svg,
       qrRepresentationPng: finalPng,
-      createdAt: qrRecord.created_at
+      createdAt: qrRecord.created_at,
+      ...(request.masterDataSelection ? { resolvedFormData: authoritativeFormData } : {}),
     };
-
-    // 8. Idempotency Completion
-    if (request.idempotencyKey) {
-      await idempotencyClient
-        .from('traceability_idempotency')
-        .insert({
-          user_id: userId,
-          idempotency_key: request.idempotencyKey,
-          request_hash: requestHash,
-          response_payload: result
-        } as Record<string, unknown>);
-    }
-
-    return result;
   }
 }

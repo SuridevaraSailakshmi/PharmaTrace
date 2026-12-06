@@ -26,6 +26,7 @@ export async function POST(request: Request) {
     const result = await TraceabilityService.submitAndGenerateQr(user.id, {
       formId: body.formId,
       formData: body.formData,
+      masterDataSelection: body.masterDataSelection || undefined,
       idempotencyKey: idempotencyKey || undefined,
       baseUrl: dynamicBaseUrl
     });
@@ -40,11 +41,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Idempotency key reused with a different request payload.' }, { status: 409 });
     }
 
-    if (e.message.includes('Unauthorized')) {
-      return NextResponse.json({ error: 'Unauthorized to perform this action' }, { status: 403 });
+    if (e.message.includes('UNAUTHORIZED_UNIT') || e.message.includes('Unauthorized')) {
+      return NextResponse.json({ error: e.message }, { status: 403 });
     }
 
-    if (e.message.includes('Missing required field') || e.message.includes('Invalid')) {
+    if (
+      e.message.includes('Missing required field') ||
+      e.message.includes('Invalid') ||
+      e.message.includes('Duplicate container')
+    ) {
       return NextResponse.json({ error: e.message }, { status: 400 });
     }
 

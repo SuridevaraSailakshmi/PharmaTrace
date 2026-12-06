@@ -3,32 +3,65 @@
 import * as React from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { LayoutDashboard, QrCode, Users, Settings, Menu, X, Hexagon, LogOut, History, Database } from "lucide-react";
-import { usePathname } from "next/navigation";
+import {
+  Menu,
+  X,
+  LogOut,
+  Shield,
+  Building2,
+} from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
 import { logout } from "@/app/(auth)/login/actions";
+import { DimensionalIcon, DimensionalIconType } from "@/components/ui/dimensional-icon";
+
+export interface AppShellUnitSwitcher {
+  activeUnitId: string | null;
+  canSwitchUnits: boolean;
+  units: Array<{ id: string; unitName: string; unitCode: string }>;
+}
 
 interface NavItem {
   name: string;
   href: string;
-  icon: React.ElementType;
+  iconName: DimensionalIconType;
   adminOnly?: boolean;
   workerOnly?: boolean;
 }
 
 const navItems: NavItem[] = [
-  { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-  { name: 'Generate QR', href: '/worker/qr', icon: QrCode, workerOnly: true },
-  { name: 'QR History', href: '/history', icon: History },
-  { name: 'Forms', href: '/admin/forms', icon: Database, adminOnly: true },
-  { name: 'Users', href: '/admin/users', icon: Users, adminOnly: true },
-  { name: 'Settings', href: '/admin/settings', icon: Settings, adminOnly: true },
+  { name: 'Dashboard', href: '/dashboard', iconName: 'activity' },
+  { name: 'Generate QR', href: '/worker/qr', iconName: 'qr', workerOnly: true },
+  { name: 'QR History', href: '/history', iconName: 'history' },
+  { name: 'Master Data', href: '/admin/master-data', iconName: 'database', adminOnly: true },
+  { name: 'Forms', href: '/admin/forms', iconName: 'document', adminOnly: true },
+  { name: 'Users', href: '/admin/users', iconName: 'users', adminOnly: true },
+  { name: 'Settings', href: '/admin/settings', iconName: 'settings', adminOnly: true },
 ];
 
-export function Sidebar({ userRole, isOpen, setIsOpen }: { userRole: string, isOpen: boolean, setIsOpen: (v: boolean) => void }) {
+export function Sidebar({
+  userRole,
+  isOpen,
+  setIsOpen,
+}: {
+  userRole: string;
+  isOpen: boolean;
+  setIsOpen: (v: boolean) => void;
+}) {
   const pathname = usePathname();
-  const isAdmin = userRole === 'ADMIN';
-  const isWorker = userRole === 'WORKER';
-  const visibleItems = navItems.filter(item => {
+  const normalizedRole = (userRole || '').toUpperCase();
+  const isAdmin = normalizedRole === 'ADMIN';
+  const isWorker = normalizedRole === 'WORKER';
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, setIsOpen]);
+
+  const visibleItems = navItems.filter((item) => {
     if (item.adminOnly && !isAdmin) return false;
     if (item.workerOnly && !isWorker) return false;
     return true;
@@ -37,45 +70,82 @@ export function Sidebar({ userRole, isOpen, setIsOpen }: { userRole: string, isO
   return (
     <>
       {isOpen && (
-        <div 
-          className="fixed inset-0 z-40 bg-foreground/20 backdrop-blur-sm lg:hidden"
+        <div
+          className="fixed inset-0 z-40 bg-[#001840]/60 backdrop-blur-sm lg:hidden transition-opacity"
           onClick={() => setIsOpen(false)}
+          aria-hidden="true"
         />
       )}
-      
+
       <aside
         className={cn(
-          "fixed top-0 left-0 z-50 flex h-full w-64 flex-col border-r border-border bg-surface transition-transform duration-200 ease-in-out lg:translate-x-0 shadow-sm",
-          isOpen ? "translate-x-0" : "-translate-x-full"
+          "pt-sidebar",
+          isOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         )}
       >
-        <div className="flex h-14 shrink-0 items-center justify-between px-5 border-b border-border bg-surface">
-          <div className="flex items-center gap-2.5 font-semibold text-lg text-primary tracking-tight">
-            <Hexagon className="h-5 w-5" />
-            <span>PharmaTrace</span>
-          </div>
-          <button onClick={() => setIsOpen(false)} className="lg:hidden text-muted-foreground hover:text-foreground">
-            <X className="h-5 w-5" />
+        <div className="h-0.5 w-full bg-gradient-to-r from-[#B8975A]/40 via-[#D9C59A] to-[#B8975A]/40 shrink-0" />
+
+        {/* Brand Header */}
+        <div className="flex h-[50px] shrink-0 items-center justify-between px-4 border-b border-white/10">
+          <Link
+            href="/dashboard"
+            className="flex items-center gap-2.5 group min-w-0"
+            onClick={() => setIsOpen(false)}
+          >
+            <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#102A71] to-[#001840] border border-[#B8975A]/70 flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105">
+              <Shield className="h-4 w-4 text-[#D9C59A]" />
+            </div>
+
+            <div className="flex flex-col min-w-0">
+              <span className="text-[13px] font-extrabold tracking-wider text-white uppercase leading-tight truncate">
+                PHARMATRACE
+              </span>
+              <span className="text-[9px] font-bold tracking-[0.14em] text-[#D9C59A] uppercase leading-tight truncate">
+                GS1 Traceability
+              </span>
+            </div>
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => setIsOpen(false)}
+            className="lg:hidden text-slate-300 hover:text-white p-1 rounded-md hover:bg-white/10 transition-colors cursor-pointer"
+            aria-label="Close navigation"
+          >
+            <X className="h-4 w-4" />
           </button>
         </div>
-        
-        <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
+
+        {/* Concise Navigation Links */}
+        <nav className="flex-1 overflow-y-auto py-3.5 px-2.5 space-y-1" aria-label="Primary Navigation">
           {visibleItems.map((item) => {
-            const isActive = pathname?.startsWith(item.href) || false;
+            const isActive = pathname === item.href || pathname?.startsWith(item.href + '/');
             return (
               <Link
                 key={item.name}
                 href={item.href}
                 onClick={() => setIsOpen(false)}
                 className={cn(
-                  "flex items-center gap-3 rounded px-3 py-2 text-sm font-medium transition-colors",
-                  isActive 
-                    ? "bg-primary text-primary-foreground" 
-                    : "text-muted-foreground hover:bg-surface-hover hover:text-foreground"
+                  "group flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] transition-all duration-150 relative border",
+                  isActive
+                    ? "bg-[#102A71] text-white border-[#B8975A]/50 shadow-[0_6px_18px_-4px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.16)]"
+                    : "border-transparent text-slate-200 hover:text-white hover:bg-white/[0.07]"
                 )}
               >
-                <item.icon className={cn("h-4 w-4", isActive ? "text-primary-foreground" : "text-muted-foreground")} />
-                {item.name}
+                <DimensionalIcon
+                  name={item.iconName}
+                  variant={isActive ? 'gold' : 'navy'}
+                  size="sm"
+                  className="shrink-0"
+                />
+
+                <span className={cn("font-semibold leading-tight flex-1 min-w-0 truncate", isActive ? "text-white" : "text-slate-100")}>
+                  {item.name}
+                </span>
+
+                {isActive && (
+                  <div className="w-1 h-4 rounded-full bg-[#D9C59A] shrink-0" />
+                )}
               </Link>
             );
           })}
@@ -85,33 +155,108 @@ export function Sidebar({ userRole, isOpen, setIsOpen }: { userRole: string, isO
   );
 }
 
-export function Topbar({ userRole, onMenuClick }: { userRole: string, onMenuClick: () => void }) {
-  const isAdmin = userRole === 'ADMIN';
+export function Topbar({
+  userRole,
+  onMenuClick,
+  unitSwitcher,
+}: {
+  userRole: string;
+  onMenuClick: () => void;
+  unitSwitcher?: AppShellUnitSwitcher;
+}) {
+  const router = useRouter();
+  const isAdmin = (userRole || '').toUpperCase() === 'ADMIN';
+  const [optimisticUnitId, setOptimisticUnitId] = React.useState<string | null>(null);
+  const [switchingUnit, setSwitchingUnit] = React.useState(false);
+
+  const serverUnitId = unitSwitcher?.activeUnitId || unitSwitcher?.units[0]?.id || '';
+  const selectedUnitId = switchingUnit && optimisticUnitId ? optimisticUnitId : serverUnitId;
+
+  const handleGlobalUnitChange = async (nextUnitId: string) => {
+    setOptimisticUnitId(nextUnitId);
+    setSwitchingUnit(true);
+    try {
+      const res = await fetch('/api/protected/master-data/active-unit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ unitId: nextUnitId }),
+      });
+      if (res.ok) {
+        router.refresh();
+      }
+    } finally {
+      setSwitchingUnit(false);
+      setOptimisticUnitId(null);
+    }
+  };
+
+  const activeUnitObj = unitSwitcher?.units.find((u) => u.id === selectedUnitId);
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 w-full items-center justify-between border-b border-border bg-surface px-4 sm:px-6 shadow-sm">
-      <div className="flex items-center gap-4">
+    <header className="pt-topbar flex items-center justify-between border-b border-[var(--color-border)] bg-white/95 backdrop-blur-md px-3.5 sm:px-5 lg:px-6 shadow-xs">
+      <div className="flex items-center gap-2.5 min-w-0">
         <button
+          type="button"
           onClick={onMenuClick}
-          className="text-muted-foreground hover:text-foreground lg:hidden"
+          className="text-[#001840] hover:text-[#8A6B32] p-1.5 -ml-1 rounded-md hover:bg-[var(--color-bg-secondary)] lg:hidden transition-colors cursor-pointer"
+          aria-label="Open mobile menu"
         >
-          <Menu className="h-5 w-5" />
+          <Menu className="h-4 w-4" />
         </button>
+
+        <span className="hidden sm:inline-block text-[11px] font-bold uppercase tracking-wider text-[var(--color-text-muted)]">
+          PharmaTrace Operations
+        </span>
       </div>
-      <div className="flex items-center gap-4">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 tracking-wide uppercase">
-            {isAdmin ? 'ADMIN' : 'WORKER'}
+
+      <div className="flex items-center gap-2.5 shrink-0">
+        {unitSwitcher && unitSwitcher.units.length > 0 && (
+          unitSwitcher.canSwitchUnits && unitSwitcher.units.length > 1 ? (
+            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--color-bg-secondary)] border border-[var(--color-border)]">
+              <Building2 className="h-3 w-3 text-[#8A6B32] shrink-0" />
+              <select
+                aria-label="Active Manufacturing Unit"
+                disabled={switchingUnit}
+                value={selectedUnitId}
+                onChange={(e) => handleGlobalUnitChange(e.target.value)}
+                className="bg-transparent text-[11px] font-semibold text-[#001840] focus:outline-none cursor-pointer max-w-[140px] sm:max-w-[180px] truncate"
+              >
+                {unitSwitcher.units.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.unitName} ({u.unitCode})
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : activeUnitObj ? (
+            <div
+              className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--color-bg-secondary)] border border-[var(--color-border)]"
+              title={`${activeUnitObj.unitName} (${activeUnitObj.unitCode})`}
+            >
+              <Building2 className="h-3 w-3 text-[#8A6B32] shrink-0" />
+              <span className="text-[10px] font-bold text-[#001840] whitespace-nowrap">
+                {activeUnitObj.unitCode}
+              </span>
+            </div>
+          ) : null
+        )}
+
+        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--color-bg-secondary)] border border-[var(--color-accent-border)]">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#B8975A] shrink-0" />
+          <span className="text-[10px] font-bold text-[#001840] tracking-wider uppercase whitespace-nowrap">
+            {isAdmin ? 'ADMINISTRATOR' : 'WORKER OPERATOR'}
           </span>
         </div>
-        <div className="h-4 w-px bg-border"></div>
+
+        <div className="h-4 w-px bg-[var(--color-border)]" />
+
         <form action={logout}>
-          <button 
+          <button
             type="submit"
-            className="text-sm font-medium text-muted-foreground hover:text-foreground flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="text-[11px] font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-error)] flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-[var(--color-error-bg)] transition-colors cursor-pointer"
           >
-            <LogOut className="h-4 w-4" />
-            <span className="hidden sm:inline">Logout</span>
+            <LogOut className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Sign out</span>
           </button>
         </form>
       </div>
@@ -119,16 +264,28 @@ export function Topbar({ userRole, onMenuClick }: { userRole: string, onMenuClic
   );
 }
 
-export function AppShell({ children, userRole }: { children: React.ReactNode, userRole: string }) {
+export function AppShell({
+  children,
+  userRole,
+  unitSwitcher,
+}: {
+  children: React.ReactNode;
+  userRole: string;
+  unitSwitcher?: AppShellUnitSwitcher;
+}) {
   const [isSidebarOpen, setIsSidebarOpen] = React.useState(false);
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex">
+    <div className="pt-app-shell">
       <Sidebar userRole={userRole} isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
-      <div className="flex flex-col flex-1 lg:pl-64 min-w-0">
-        <Topbar userRole={userRole} onMenuClick={() => setIsSidebarOpen(true)} />
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-x-hidden">
-          <div className="mx-auto max-w-6xl">
+      <div className="pt-main-column">
+        <Topbar
+          userRole={userRole}
+          onMenuClick={() => setIsSidebarOpen(true)}
+          unitSwitcher={unitSwitcher}
+        />
+        <main className="pt-main-content">
+          <div className="pt-main-inner">
             {children}
           </div>
         </main>

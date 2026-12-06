@@ -13,6 +13,8 @@ export interface AppUser {
   fullName: string | null;
   roleId: string;
   isActive: boolean;
+  defaultUnitId?: string | null;
+  canSwitchUnits?: boolean;
 }
 
 export type PermissionId =
@@ -21,7 +23,8 @@ export type PermissionId =
   | 'qr.view' | 'qr.create' | 'qr.download' | 'qr.print' | 'qr.void'
   | 'sscc.view' | 'sscc.configure'
   | 'audit.view'
-  | 'settings.view' | 'settings.edit';
+  | 'settings.view' | 'settings.edit'
+  | 'master_data.view' | 'master_data.manage';
 
 export class AuthorizationService {
   /**

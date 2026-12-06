@@ -45,7 +45,10 @@ export type PermissionId =
   | 'audit.view'
   // Settings
   | 'settings.view'
-  | 'settings.edit';
+  | 'settings.edit'
+  // Master Data
+  | 'master_data.view'
+  | 'master_data.manage';
 
 /** Authenticated user with role information */
 export interface AuthUser {

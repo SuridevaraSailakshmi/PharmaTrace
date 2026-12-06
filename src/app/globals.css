@@ -1,64 +1,146 @@
+@import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Montserrat:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@400;500;600&display=swap");
 @import "tailwindcss";
 
-/* ============================================================
-   PharmaTrace  Global Styles & Design Tokens
-   ============================================================
-   Phase 4A: Enterprise UI/UX Design System
-   ============================================================ */
+/* ==========================================================================
+   PharmaTrace — Unified Enterprise Design System Tokens
+   ========================================================================== */
 
 :root {
-  /* Surfaces & Backgrounds */
-  --color-bg-primary: #ffffff;
-  --color-bg-secondary: #f8f9fa; /* neutral background for app shell */
-  --color-surface: #ffffff;
-  --color-surface-muted: #f3f4f6;
-  --color-surface-hover: #f9fafb;
+  /* 1. Brand Colour Primitives */
+  --c-navy-dark: #001840;
+  --c-navy-royal: #102A71;
+  --c-navy-ink: #0B1B33;
+  --c-gold-vibrant: #B8975A;
+  --c-gold-soft: #D9C59A;
+  --c-gold-deep: #8A6B32;
+  --c-cream: #FAF8F3;
+  --c-cream-surface: #F4EFE6;
+  --c-white: #FFFFFF;
 
-  /* Typography / Foreground */
-  --color-text-primary: #111827;
-  --color-text-secondary: #4b5563;
-  --color-text-muted: #6b7280;
-  
-  /* Brand / Primary */
-  --color-primary: #0f172a; /* Slate 900 for a crisp, enterprise look */
-  --color-primary-hover: #1e293b;
-  --color-primary-foreground: #ffffff;
-  --color-primary-muted: #e2e8f0;
+  /* 2. Surfaces & Backgrounds */
+  --color-bg-primary: #FFFFFF;
+  --color-bg-secondary: #FAF8F3;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #F4EFE6;
+  --color-surface-hover: #EFEAE0;
+  --color-surface-navy: #001840;
+  --color-surface-navy-light: #0B1B33;
+  --color-surface-disabled: #F1F4F9;
 
-  /* Semantic Status Colors */
-  --color-success: #059669;
-  --color-success-bg: #ecfdf5;
-  --color-success-border: #a7f3d0;
-  
-  --color-warning: #d97706;
-  --color-warning-bg: #fffbeb;
-  --color-warning-border: #fde68a;
-  
-  --color-error: #dc2626;
-  --color-error-bg: #fef2f2;
-  --color-error-border: #fecaca;
-  
-  --color-info: #2563eb;
-  --color-info-bg: #eff6ff;
-  --color-info-border: #bfdbfe;
+  /* 3. Foreground & Text Contrast Hierarchy */
+  --color-text-primary: #001840;
+  --color-text-secondary: #334460;
+  --color-text-muted: #526582;
+  --color-text-light: #6B7D99;
+  --color-text-on-dark: #FFFFFF;
+  --color-text-on-dark-muted: #CBD5E1;
 
-  /* Borders & Dividers */
-  --color-border: #e5e7eb;
-  --color-border-hover: #d1d5db;
-  --color-border-focus: #2563eb;
+  /* 4. Primary & Secondary Brand Roles */
+  --color-primary: #001840;
+  --color-primary-hover: #102A71;
+  --color-primary-foreground: #FFFFFF;
+  --color-primary-muted: rgba(16, 42, 113, 0.08);
 
-  /* Typography */
-  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --color-accent: #B8975A;
+  --color-accent-accessible: #8A6B32;
+  --color-accent-hover: #9C7C3F;
+  --color-accent-foreground: #001840;
+  --color-accent-muted: rgba(184, 151, 90, 0.14);
+  --color-accent-border: rgba(184, 151, 90, 0.42);
+
+  /* 5. Semantic Status Palette */
+  --color-success: #0E8354;
+  --color-success-bg: #EBF8F2;
+  --color-success-border: #A6E3C7;
+
+  --color-warning: #8A6B32;
+  --color-warning-bg: #FCF9F1;
+  --color-warning-border: #E8D5B0;
+
+  --color-error: #C53030;
+  --color-error-bg: #FDF2F2;
+  --color-error-border: #F8B4B4;
+
+  --color-info: #102A71;
+  --color-info-bg: #F0F4FA;
+  --color-info-border: #C0D2EB;
+
+  --color-disabled: #94A3B8;
+  --color-disabled-bg: #F1F4F9;
+
+  /* 6. Borders & Dividers */
+  --color-border: rgba(16, 42, 113, 0.12);
+  --color-border-subtle: rgba(16, 42, 113, 0.08);
+  --color-border-control: rgba(16, 42, 113, 0.20);
+  --color-border-hover: rgba(16, 42, 113, 0.30);
+  --color-border-focus: #B8975A;
+  --color-border-gold: rgba(184, 151, 90, 0.45);
+
+  /* 7. Global Spacing Scale (~20% Compact Enterprise Density) */
+  --space-xs: 3px;
+  --space-sm: 6px;
+  --space-md: 10px;
+  --space-base: 13px;
+  --space-lg: 16px;
+  --space-xl: 20px;
+  --space-2xl: 26px;
+  --space-3xl: 32px;
+  --space-4xl: 38px;
+  --space-5xl: 52px;
+
+  /* 8. Layout & Component Dimensions (~20% Compact Scaling) */
+  --sidebar-width: 220px;
+  --topbar-height: 52px;
+  --container-max-width: 1280px;
+  --control-height-sm: 28px;
+  --control-height-md: 32px;
+  --control-height-lg: 36px;
+  --card-pad: 16px;
+  --section-gap: 20px;
+
+  /* 9. Radii */
+  --radius-sm: 5px;
+  --radius-md: 6px;
+  --radius-lg: 9px;
+  --radius-xl: 11px;
+  --radius-2xl: 13px;
+  --radius-pill: 9999px;
+
+  /* 10. Typography */
+  --font-sans: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-serif: 'Cormorant Garamond', Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --text-page-title: 1.375rem;
+  --text-section-title: 1.0625rem;
+  --text-card-title: 0.9375rem;
+  --text-metric: 1.25rem;
+  --text-body: 0.8125rem;
+  --text-caption: 0.75rem;
+  --text-label: 0.6875rem;
+  --text-eyebrow: 0.625rem;
+
+  /* 11. Elevation Shadows */
+  --shadow-3d-sm: 0 2px 6px -1px rgba(0, 24, 64, 0.06), 0 1px 2px rgba(0, 24, 64, 0.04);
+  --shadow-3d-card: 0 6px 20px -6px rgba(0, 24, 64, 0.07), 0 2px 6px -2px rgba(0, 24, 64, 0.04);
+  --shadow-3d-card-hover: 0 14px 30px -8px rgba(0, 24, 64, 0.12), 0 4px 12px -4px rgba(184, 151, 90, 0.14);
+  --shadow-3d-button: 0 4px 14px -3px rgba(0, 24, 64, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  --shadow-3d-gold: 0 6px 18px -4px rgba(138, 107, 50, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  --shadow-3d-inset: inset 0 1px 2px rgba(0, 24, 64, 0.05);
+  --shadow-3d-icon: 0 6px 14px -3px rgba(0, 24, 64, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  --shadow-3d-icon-gold: 0 6px 16px -3px rgba(184, 151, 90, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+
+  /* Transitions */
+  --transition-fast: 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-normal: 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @theme inline {
-  --color-background: var(--color-bg-primary);
+  --color-background: var(--color-bg-secondary);
   --color-foreground: var(--color-text-primary);
   --font-sans: var(--font-sans);
+  --font-serif: var(--font-serif);
   --font-mono: var(--font-mono);
 
-  /* Centralized design tokens exposed to Tailwind */
   --color-surface: var(--color-surface);
   --color-surface-muted: var(--color-surface-muted);
   --color-surface-hover: var(--color-surface-hover);
@@ -71,6 +153,10 @@
   --color-primary-hover: var(--color-primary-hover);
   --color-primary-foreground: var(--color-primary-foreground);
   --color-primary-muted: var(--color-primary-muted);
+
+  --color-accent: var(--color-accent);
+  --color-accent-hover: var(--color-accent-hover);
+  --color-accent-foreground: var(--color-accent-foreground);
 
   --color-success: var(--color-success);
   --color-success-bg: var(--color-success-bg);
@@ -91,82 +177,429 @@
   --color-border: var(--color-border);
   --color-border-hover: var(--color-border-hover);
   --color-border-focus: var(--color-border-focus);
-
-  /* Shadows for subtle elevation */
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
 }
 
-/*  Base resets  */
+/* ==========================================================================
+   Base Document Styles
+   ========================================================================== */
 
-body {
-  background: var(--color-bg-secondary);
-  color: var(--color-text-primary);
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+@layer base {
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  body {
+    background: var(--color-bg-secondary);
+    color: var(--color-text-primary);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    min-height: 100vh;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--c-gold-vibrant);
+    outline-offset: 2px;
+  }
 }
 
-/*  Focus ring utility  */
+@layer components {
+  .font-display {
+    font-family: var(--font-serif);
+  }
 
-*:focus-visible {
-  outline: 2px solid var(--color-border-focus);
-  outline-offset: 2px;
+  .text-code {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+  }
+
+  /* Accessible Eyebrow Label */
+  .eyebrow-kicker {
+    font-family: var(--font-sans);
+    font-size: var(--text-eyebrow);
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-accent-accessible);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .eyebrow-kicker-dark {
+    color: var(--c-gold-soft);
+  }
+
+  .eyebrow-rule {
+    width: 14px;
+    height: 1.5px;
+    background: currentColor;
+    border-radius: 1px;
+    flex-shrink: 0;
+  }
+
+  /* ==========================================================================
+     Centralized Application Shell Layout (Grid on Desktop, Drawer on Mobile)
+     ========================================================================== */
+
+  .pt-app-shell {
+    min-height: 100vh;
+    background-color: var(--color-bg-secondary);
+    color: var(--color-text-primary);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .pt-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 50;
+    width: var(--sidebar-width);
+    display: flex;
+    flex-direction: column;
+    background-color: #001840;
+    background-image: linear-gradient(180deg, #001840 0%, #071836 52%, #001433 100%);
+    color: #FFFFFF;
+    border-right: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 20px 40px -12px rgba(0, 24, 64, 0.45);
+    transition: transform var(--transition-normal), translate var(--transition-normal);
+  }
+
+  .pt-main-column {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0%;
+    min-width: 0;
+    min-height: 100vh;
+  }
+
+  .pt-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    height: var(--topbar-height);
+    width: 100%;
+    flex-shrink: 0;
+  }
+
+  .pt-main-content {
+    flex: 1 1 0%;
+    padding: 14px;
+    overflow-x: clip;
+  }
+
+  .pt-main-inner {
+    width: 100%;
+    max-width: var(--container-max-width);
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  @media (min-width: 640px) {
+    .pt-main-content {
+      padding: 18px 20px;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .pt-app-shell {
+      display: grid;
+      grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+    }
+
+    .pt-sidebar {
+      position: sticky;
+      top: 0;
+      bottom: auto;
+      left: auto;
+      height: 100vh;
+      width: 100%;
+      z-index: 30;
+      translate: none !important;
+      transform: none !important;
+    }
+
+    .pt-main-content {
+      padding: 20px 24px;
+    }
+  }
+
+  /* ==========================================================================
+     Standardized Surfaces, Cards, Buttons & Icon Containers
+     ========================================================================== */
+
+  .card-3d {
+    background-color: var(--color-surface);
+    color: var(--color-text-primary);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-3d-card);
+    position: relative;
+    transition: transform var(--transition-normal), box-shadow var(--transition-normal), border-color var(--transition-normal);
+  }
+
+  .card-3d-interactive:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-3d-card-hover);
+    border-color: rgba(184, 151, 90, 0.38);
+  }
+
+  /* Solid deep navy surface with layered subtle grid — guaranteed dark bg for light text */
+  .surface-navy-3d {
+    background-color: #001840;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+      linear-gradient(145deg, #001840 0%, #0B1B33 58%, #102A71 100%);
+    background-size: 32px 32px, 32px 32px, 100% 100%;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-top-color: rgba(184, 151, 90, 0.45);
+    box-shadow: 0 16px 36px -8px rgba(0, 24, 64, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    color: #FFFFFF;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .badge-3d {
+    border-radius: var(--radius-pill);
+    padding: 0.15rem 0.5rem;
+    font-size: 0.625rem;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: 0.04em;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    border: 1px solid transparent;
+    transition: all var(--transition-fast);
+    white-space: nowrap;
+  }
+
+  .btn-3d-primary {
+    background-color: #001840;
+    background-image: linear-gradient(180deg, #102A71 0%, #001840 100%);
+    color: #FFFFFF;
+    border: 1px solid #001840;
+    border-top-color: rgba(255, 255, 255, 0.22);
+    box-shadow: var(--shadow-3d-button);
+    transition: all var(--transition-fast);
+  }
+
+  .btn-3d-primary:hover:not(:disabled) {
+    background-color: #0B1B33;
+    background-image: linear-gradient(180deg, #16368F 0%, #0B1B33 100%);
+    border-color: var(--c-gold-vibrant);
+    transform: translateY(-1px);
+  }
+
+  .btn-3d-primary:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  /* Muted Gold primary accent button with WCAG AA navy foreground text */
+  .btn-3d-gold {
+    background-color: #B8975A;
+    background-image: linear-gradient(180deg, #C7A668 0%, #B08D4E 100%);
+    color: #001840;
+    border: 1px solid #96763A;
+    border-top-color: rgba(255, 255, 255, 0.5);
+    box-shadow: var(--shadow-3d-gold);
+    font-weight: 700;
+    transition: all var(--transition-fast);
+  }
+
+  .btn-3d-gold:hover:not(:disabled) {
+    background-color: #C7A668;
+    background-image: linear-gradient(180deg, #D5B87D 0%, #BD9B5C 100%);
+    box-shadow: 0 10px 24px -6px rgba(138, 107, 50, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    transform: translateY(-1px);
+  }
+
+  .btn-3d-gold:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  .icon-box-3d {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-lg);
+    position: relative;
+    flex-shrink: 0;
+    transition: transform var(--transition-normal), box-shadow var(--transition-normal);
+  }
+
+  .icon-box-3d-navy {
+    background: linear-gradient(145deg, #0B1B33 0%, #001840 100%);
+    border: 1px solid rgba(184, 151, 90, 0.4);
+    box-shadow: var(--shadow-3d-icon);
+    color: #D9C59A;
+  }
+
+  .icon-box-3d-gold {
+    background: linear-gradient(145deg, #E2CFA3 0%, #B8975A 100%);
+    border: 1px solid rgba(150, 118, 58, 0.45);
+    box-shadow: var(--shadow-3d-icon-gold);
+    color: #001840;
+  }
+
+  .icon-box-3d-royal {
+    background: linear-gradient(145deg, #102A71 0%, #001840 100%);
+    border: 1px solid rgba(184, 151, 90, 0.35);
+    box-shadow: 0 8px 18px -3px rgba(16, 42, 113, 0.35);
+    color: #FFFFFF;
+  }
+
+  .icon-box-3d-cream {
+    background: linear-gradient(145deg, #FFFFFF 0%, #FAF8F3 100%);
+    border: 1px solid var(--color-border);
+    box-shadow: var(--shadow-3d-sm);
+    color: #001840;
+  }
+
+  .group:hover .icon-box-3d {
+    transform: scale(1.05);
+  }
 }
 
-/*  Typography Utilities  */
+/* ==========================================================================
+   Skeleton & Shimmer Animations
+   ========================================================================== */
 
-/* Important for PRC and SSCC readability */
-.text-code {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
+@keyframes shimmer-gold {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
 }
 
-/*  Form Autofill overrides  */
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: rgba(16, 42, 113, 0.07);
+  border-radius: var(--radius-sm);
+}
+
+.skeleton-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(184, 151, 90, 0.10) 35%,
+    rgba(255, 255, 255, 0.55) 50%,
+    rgba(184, 151, 90, 0.10) 65%,
+    transparent 100%
+  );
+  animation: shimmer-gold 1.8s infinite ease-in-out;
+}
+
+/* Form Autofill overrides */
 input:-webkit-autofill,
-input:-webkit-autofill:hover, 
-input:-webkit-autofill:focus, 
-input:-webkit-autofill:active{
-    -webkit-box-shadow: 0 0 0 30px white inset !important;
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 30px white inset !important;
+  -webkit-text-fill-color: #001840 !important;
+}
+
+/* Print Mode preservation — guaranteed single-page landscape print output */
+@page {
+  size: landscape;
+  margin: 6mm;
 }
 
 @media print {
-  body * {
-    visibility: hidden;
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    background: #ffffff !important;
+    overflow: hidden !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
-  .print-mode, .print-mode * {
-    visibility: visible;
+
+  /* Hide all elements outside the ancestor chain of .print-mode so hidden app chrome takes zero page height */
+  body:has(.print-mode) *:not(.print-mode):not(.print-mode *):not(:has(.print-mode)) {
+    display: none !important;
   }
-  .print-mode {
-    position: absolute !important;
-    left: 0 !important;
-    top: 0 !important;
+
+  /* Flatten ancestors down to .print-mode so grid/sticky/padding containers never spill onto a 2nd page */
+  body:has(.print-mode) *:has(.print-mode) {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    height: auto !important;
     margin: 0 !important;
     padding: 0 !important;
     border: none !important;
     box-shadow: none !important;
-    max-width: none !important;
-    width: 100vw !important;
+    background: transparent !important;
+    transform: none !important;
     overflow: visible !important;
   }
-  /* specifically ensure label renderer is properly styled in print */
-  .print-mode .bg-white {
-    border: 3px solid black !important;
+
+  .print-mode {
+    display: flex !important;
+    justify-content: center !important;
+    align-items: flex-start !important;
     width: 100% !important;
-    max-width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
     overflow: visible !important;
     page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
   }
-  .print-mode [style*="transform"] {
-    transform: none !important;
-    margin: 0 !important;
+
+  .print-mode [data-label-scale-wrapper] {
     width: 100% !important;
     height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: flex !important;
+    justify-content: center !important;
   }
-  @page {
-    margin: 0;
-    size: auto;
+
+  .print-mode [data-label-scaled-stage] {
+    transform: none !important;
+    margin: 0 auto !important;
+    width: 800px !important;
+    max-width: 100% !important;
+    height: auto !important;
+  }
+
+  .print-mode .pharmatrace-label-root {
+    border: none !important;
+    width: 800px !important;
+    min-width: 800px !important;
+    max-width: 100% !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    margin: 0 auto !important;
   }
 }

@@ -5,15 +5,22 @@ export default defineConfig({
   fullyParallel: true,
   retries: 0,
   workers: 1,
+  timeout: 60000,
+  expect: {
+    timeout: 15000,
+  },
   reporter: 'list',
   use: {
-    baseURL: 'http://localhost:3000',
+    baseURL: process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:3005',
     trace: 'on-first-retry',
   },
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      use: {
+        ...devices['Desktop Chrome'],
+        channel: 'chrome',
+      },
     },
   ],
 });

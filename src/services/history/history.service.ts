@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { createClient } from '@/lib/supabase/server';
 import { AuthorizationService } from '@/lib/auth/AuthorizationService';
+import { MasterDataService } from '@/services/master-data/master-data.service';
 
 export interface QRHistoryQuery {
   search?: string;
@@ -9,6 +10,7 @@ export interface QRHistoryQuery {
   createdBy?: string;
   dateFrom?: string;
   dateTo?: string;
+  unitId?: string;
   page: number;
   pageSize: number;
 }
@@ -45,6 +47,14 @@ export interface QRDetailRecord {
   productReferenceCode: string;
   sscc: string;
   form: { id: string; name: string };
+  container?: {
+    id: string;
+    container_no: string;
+    gross_weight: number;
+    tare_weight: number;
+    net_weight: number;
+    weight_unit: string;
+  } | null;
   fields: Array<{
     fieldKey: string;
     label: string;
@@ -64,6 +74,21 @@ export class QRHistoryService {
 
     if (!isWorker && !isAdmin) {
       throw new Error('Unauthorized');
+    }
+
+    const currentUser = await AuthorizationService.getCurrentUser();
+    const shouldScopeUnits = Boolean(currentUser && currentUser.roleId !== 'ADMIN');
+    let authorizedUnitIds: string[] | null = null;
+
+    if (shouldScopeUnits && currentUser) {
+      const enforced = await MasterDataService.isMasterDataEnforced();
+      if (enforced) {
+        const access = await MasterDataService.getUserUnitAccess(currentUser);
+        authorizedUnitIds = access.authorizedUnitIds;
+        if (query.unitId && !authorizedUnitIds.includes(query.unitId)) {
+          throw new Error('Unauthorized: You do not have access to records for the selected unit.');
+        }
+      }
     }
 
     const supabase = await createClient();
@@ -88,8 +113,35 @@ export class QRHistoryService {
       throw new Error(`Failed to fetch history: ${error.message}`);
     }
 
-    const records = data || [];
-    const totalCount = records.length > 0 ? Number(records[0]?.total_count || 0) : 0;
+    let records = data || [];
+    if ((authorizedUnitIds !== null || query.unitId) && records.length > 0) {
+      const recordIds = records.map((r: any) => r.id).filter(Boolean);
+      const { data: unitRows } = await (supabase
+        .from('qr_records')
+        .select('id, unit_id')
+        .in('id', recordIds) as any);
+      if (Array.isArray(unitRows)) {
+        const unitMap = new Map<string, string | null>(
+          unitRows.map((row: { id: string; unit_id: string | null }) => [row.id, row.unit_id])
+        );
+        records = records.filter((r: any) => {
+          const recUnitId = unitMap.get(r.id) ?? null;
+          if (query.unitId && recUnitId !== query.unitId) {
+            return false;
+          }
+          if (authorizedUnitIds !== null && recUnitId !== null) {
+            return authorizedUnitIds.includes(recUnitId);
+          }
+          return true;
+        });
+      }
+    }
+    const totalCount =
+      authorizedUnitIds !== null || query.unitId
+        ? records.length
+        : records.length > 0
+        ? Number(records[0]?.total_count || 0)
+        : 0;
 
     // Fetch user names
     let usersMap: Record<string, string> = {};
@@ -153,6 +205,25 @@ export class QRHistoryService {
       throw new Error(error ? `Failed to fetch detail: ${error.message}` : 'Record not found or unauthorized');
     }
 
+    const currentUser = await AuthorizationService.getCurrentUser();
+    if (currentUser && currentUser.roleId !== 'ADMIN') {
+      const enforced = await MasterDataService.isMasterDataEnforced();
+      if (enforced) {
+        const { data: unitMeta } = await (supabase
+          .from('qr_records')
+          .select('unit_id')
+          .eq('id', qrId)
+          .maybeSingle() as any);
+        const recUnitId = (unitMeta as { unit_id?: string | null } | null)?.unit_id ?? null;
+        if (recUnitId) {
+          const access = await MasterDataService.getUserUnitAccess(currentUser);
+          if (!access.authorizedUnitIds.includes(recUnitId)) {
+            throw new Error('Unauthorized: You are not authorized to access records for this unit.');
+          }
+        }
+      }
+    }
+
     let createdByName = data.created_by;
     if (data.created_by) {
       const { data: userData } = await supabase
@@ -178,6 +249,7 @@ export class QRHistoryService {
       productReferenceCode: data.product_reference_code,
       sscc: data.sscc,
       form: data.form,
+      container: data.container ?? null,
       fields: data.fields.map((f: any) => ({
         fieldKey: f.field_key,
         label: f.label,

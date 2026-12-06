@@ -1,6 +1,3 @@
-/**
- * Auth group layout — will wrap login/signup pages.
- */
 import { AuthorizationService } from '@/lib/auth/AuthorizationService';
 import { redirect } from 'next/navigation';
 
@@ -15,7 +12,7 @@ export default async function AuthLayout({
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[var(--color-bg-secondary)]">
+    <div className="min-h-screen bg-[#FAF8F3] text-[#001840]">
       {children}
     </div>
   );

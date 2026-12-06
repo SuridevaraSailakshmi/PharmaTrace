@@ -18,6 +18,7 @@ export async function GET(request: Request) {
     const createdBy = searchParams.get('createdBy') || undefined;
     const dateFrom = searchParams.get('dateFrom') || undefined;
     const dateTo = searchParams.get('dateTo') || undefined;
+    const unitId = searchParams.get('unitId') || undefined;
     const page = parseInt(searchParams.get('page') || '1', 10);
     const pageSize = parseInt(searchParams.get('pageSize') || '20', 10);
 
@@ -28,6 +29,7 @@ export async function GET(request: Request) {
       createdBy,
       dateFrom,
       dateTo,
+      unitId,
       page,
       pageSize
     });

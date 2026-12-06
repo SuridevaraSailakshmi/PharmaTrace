@@ -2,6 +2,17 @@
 import { createClient } from '@/lib/supabase/server';
 import { AuthorizationService } from '@/lib/auth/AuthorizationService';
 import { FormDefinition, FormFieldDefinition } from '@/types/forms';
+import { MasterDataService } from '@/services/master-data/master-data.service';
+import { calculateAndValidateWeights, formatWeightNumber } from '@/lib/validation/weight';
+
+export class FormValidationError extends Error {
+  details: Record<string, string>;
+  constructor(message: string, details: Record<string, string>) {
+    super(message);
+    this.name = 'FormValidationError';
+    this.details = details;
+  }
+}
 
 export class FormsService {
   /**
@@ -191,5 +202,201 @@ export class FormsService {
       resource_id: formId,
       details: { field_count: fields.length }
     } as any) as any);
+  }
+
+  /**
+   * Validate and persist a standalone form submission with RBAC, unit-level authorization,
+   * duplicate submission guard, and immutable snapshot values.
+   */
+  static async submitForm(
+    userId: string,
+    formId: string,
+    input: {
+      values: Record<string, unknown>;
+      unitId?: string | null;
+      submissionKey?: string | null;
+    }
+  ): Promise<{
+    submissionId: string;
+    formId: string;
+    unitId: string | null;
+    submittedAt: string;
+    valuesCount: number;
+  }> {
+    const user = await AuthorizationService.requireActiveUser();
+    if (user.id !== userId && user.roleId !== 'ADMIN') {
+      throw new Error('Unauthorized');
+    }
+
+    const canSubmit =
+      (await AuthorizationService.hasPermission('forms.view')) ||
+      (await AuthorizationService.hasPermission('qr.create'));
+    if (!canSubmit) {
+      throw new Error('Unauthorized');
+    }
+
+    const form = await this.getFormById(user.id, formId);
+    const supabase = await createClient();
+
+    // Enforce unit authorization when unitId is provided or master data is enforced
+    let resolvedUnitId: string | null = input.unitId?.trim() || null;
+    const masterEnforced = await MasterDataService.isMasterDataEnforced();
+
+    if (resolvedUnitId) {
+      await MasterDataService.assertUnitAuthorized(user, resolvedUnitId);
+    } else if (user.roleId !== 'ADMIN' && masterEnforced) {
+      const access = await MasterDataService.getUserUnitAccess(user);
+      if (access.authorizedUnitIds.length === 0) {
+        throw new Error('UNAUTHORIZED_UNIT: No manufacturing unit is assigned to your account.');
+      }
+      resolvedUnitId = access.defaultUnitId || access.authorizedUnitIds[0] || null;
+    }
+
+    // Validate field inputs and compute net_weight if gross & tare are present
+    const rawValues = { ...(input.values || {}) };
+    const details: Record<string, string> = {};
+
+    const hasGross = rawValues.gross_weight !== undefined && rawValues.gross_weight !== null && String(rawValues.gross_weight).trim() !== '';
+    const hasTare = rawValues.tare_weight !== undefined && rawValues.tare_weight !== null && String(rawValues.tare_weight).trim() !== '';
+    if (hasGross || hasTare) {
+      const weightCheck = calculateAndValidateWeights(
+        rawValues.gross_weight as string | number,
+        rawValues.tare_weight as string | number
+      );
+      if (!weightCheck.valid) {
+        details.net_weight = weightCheck.error || 'Invalid gross/tare weight values';
+      } else {
+        rawValues.net_weight = formatWeightNumber(weightCheck.netWeight);
+      }
+    }
+
+    const snapshotRows: Array<{
+      field_key: string;
+      label: string;
+      field_type: string;
+      sort_order: number;
+      value: string | null;
+    }> = [];
+
+    for (const field of form.fields) {
+      if (field.fieldType === 'system_generated') continue;
+
+      const raw = rawValues[field.fieldKey];
+      const strVal = raw === undefined || raw === null ? '' : String(raw).trim();
+
+      if (field.isRequired && field.fieldKey !== 'net_weight' && strVal === '') {
+        details[field.fieldKey] = `${field.label} is required`;
+        continue;
+      }
+
+      if (strVal !== '') {
+        if (field.fieldType === 'integer' && !/^-?\d+$/.test(strVal)) {
+          details[field.fieldKey] = `${field.label} must be an integer`;
+          continue;
+        }
+        if (field.fieldType === 'decimal') {
+          const parsedNum = Number(strVal);
+          if (Number.isNaN(parsedNum) || !Number.isFinite(parsedNum)) {
+            details[field.fieldKey] = `${field.label} must be a valid number`;
+            continue;
+          }
+        }
+        if (field.fieldType === 'date' && Number.isNaN(Date.parse(strVal))) {
+          details[field.fieldKey] = `${field.label} must be a valid date`;
+          continue;
+        }
+        if (
+          field.fieldType === 'dropdown' &&
+          Array.isArray(field.config?.options) &&
+          field.config.options.length > 0 &&
+          !field.config.options.some((opt) => opt.value === strVal)
+        ) {
+          details[field.fieldKey] = `${field.label} contains an invalid selection`;
+          continue;
+        }
+      }
+
+      snapshotRows.push({
+        field_key: field.fieldKey,
+        label: field.label,
+        field_type: field.fieldType,
+        sort_order: field.sortOrder,
+        value: strVal === '' ? null : strVal,
+      });
+    }
+
+    if (Object.keys(details).length > 0) {
+      throw new FormValidationError('Form validation failed.', details);
+    }
+
+    // Duplicate submission prevention via explicit submissionKey or short-window identical snapshot check
+    const cleanKey = input.submissionKey?.trim() || null;
+    if (cleanKey) {
+      const { data: existingAudit } = await (supabase
+        .from('audit_logs')
+        .select('id')
+        .eq('user_id', user.id)
+        .eq('action', 'FORM_SUBMITTED')
+        .eq('resource_type', 'form_submissions')
+        .contains('details', { form_id: formId, submission_key: cleanKey })
+        .limit(1) as any);
+
+      if (Array.isArray(existingAudit) && existingAudit.length > 0) {
+        throw new Error('DUPLICATE_SUBMISSION: This form submission has already been recorded.');
+      }
+    }
+
+    // Persist submission row
+    const { data: submissionRow, error: subError } = await (supabase
+      .from('form_submissions')
+      .insert({
+        form_id: formId,
+        submitted_by: user.id,
+        status: 'completed',
+        ...(resolvedUnitId ? { unit_id: resolvedUnitId } : {}),
+      } as any)
+      .select('id, created_at')
+      .single() as any);
+
+    if (subError || !submissionRow) {
+      throw new Error(`Failed to persist form submission: ${subError?.message || 'Unknown error'}`);
+    }
+
+    if (snapshotRows.length > 0) {
+      const { error: valError } = await (supabase
+        .from('submission_values')
+        .insert(
+          snapshotRows.map((row) => ({
+            submission_id: submissionRow.id,
+            ...row,
+          })) as any
+        ) as any);
+
+      if (valError) {
+        await (supabase.from('form_submissions').delete().eq('id', submissionRow.id) as any);
+        throw new Error(`Failed to persist form values: ${valError.message}`);
+      }
+    }
+
+    await (supabase.from('audit_logs').insert({
+      user_id: user.id,
+      action: 'FORM_SUBMITTED',
+      resource_type: 'form_submissions',
+      resource_id: submissionRow.id,
+      details: {
+        form_id: formId,
+        unit_id: resolvedUnitId,
+        values_count: snapshotRows.length,
+        ...(cleanKey ? { submission_key: cleanKey } : {}),
+      },
+    } as any) as any);
+
+    return {
+      submissionId: submissionRow.id,
+      formId,
+      unitId: resolvedUnitId,
+      submittedAt: submissionRow.created_at,
+      valuesCount: snapshotRows.length,
+    };
   }
 }

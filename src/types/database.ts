@@ -391,7 +391,9 @@ export interface Database {
       };
       users: {
         Row: {
+          can_switch_units: boolean;
           created_at: string;
+          default_unit_id: string | null;
           email: string;
           full_name: string | null;
           id: string;
@@ -400,7 +402,9 @@ export interface Database {
           updated_at: string;
         };
         Insert: {
+          can_switch_units?: boolean;
           created_at?: string;
+          default_unit_id?: string | null;
           email: string;
           full_name?: string | null;
           id: string;
@@ -409,13 +413,316 @@ export interface Database {
           updated_at?: string;
         };
         Update: {
+          can_switch_units?: boolean;
           created_at?: string;
+          default_unit_id?: string | null;
           email?: string;
           full_name?: string | null;
           id?: string;
           is_active?: boolean;
           role_id?: string | null;
           updated_at?: string;
+        };
+      };
+      units: {
+        Row: {
+          id: string;
+          unit_code: string;
+          unit_name: string;
+          manufacturer_name: string;
+          manufacturer_address: string;
+          country_of_origin: string;
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+          created_by: string | null;
+        };
+        Insert: {
+          id?: string;
+          unit_code: string;
+          unit_name: string;
+          manufacturer_name: string;
+          manufacturer_address: string;
+          country_of_origin?: string;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+          created_by?: string | null;
+        };
+        Update: {
+          id?: string;
+          unit_code?: string;
+          unit_name?: string;
+          manufacturer_name?: string;
+          manufacturer_address?: string;
+          country_of_origin?: string;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+          created_by?: string | null;
+        };
+      };
+      products: {
+        Row: {
+          id: string;
+          product_code: string | null;
+          product_name: string;
+          cas_no: string;
+          storage_conditions: string | null;
+          default_country_of_origin: string | null;
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+          created_by: string | null;
+        };
+        Insert: {
+          id?: string;
+          product_code?: string | null;
+          product_name: string;
+          cas_no: string;
+          storage_conditions?: string | null;
+          default_country_of_origin?: string | null;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+          created_by?: string | null;
+        };
+        Update: {
+          id?: string;
+          product_code?: string | null;
+          product_name?: string;
+          cas_no?: string;
+          storage_conditions?: string | null;
+          default_country_of_origin?: string | null;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+          created_by?: string | null;
+        };
+      };
+      batches: {
+        Row: {
+          id: string;
+          product_id: string;
+          unit_id: string | null;
+          batch_no: string;
+          mfg_date: string;
+          retest_expiry_date: string;
+          total_containers: number | null;
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+          created_by: string | null;
+        };
+        Insert: {
+          id?: string;
+          product_id: string;
+          unit_id?: string | null;
+          batch_no: string;
+          mfg_date: string;
+          retest_expiry_date: string;
+          total_containers?: number | null;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+          created_by?: string | null;
+        };
+        Update: {
+          id?: string;
+          product_id?: string;
+          unit_id?: string | null;
+          batch_no?: string;
+          mfg_date?: string;
+          retest_expiry_date?: string;
+          total_containers?: number | null;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+          created_by?: string | null;
+        };
+      };
+      licenses: {
+        Row: {
+          id: string;
+          license_no: string;
+          unit_id: string;
+          product_id: string | null;
+          description: string | null;
+          valid_from: string | null;
+          valid_to: string | null;
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+          created_by: string | null;
+        };
+        Insert: {
+          id?: string;
+          license_no: string;
+          unit_id: string;
+          product_id?: string | null;
+          description?: string | null;
+          valid_from?: string | null;
+          valid_to?: string | null;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+          created_by?: string | null;
+        };
+        Update: {
+          id?: string;
+          license_no?: string;
+          unit_id?: string;
+          product_id?: string | null;
+          description?: string | null;
+          valid_from?: string | null;
+          valid_to?: string | null;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+          created_by?: string | null;
+        };
+      };
+      warehouse_formats: {
+        Row: {
+          id: string;
+          format_code: string;
+          format_name: string;
+          description: string | null;
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+          created_by: string | null;
+        };
+        Insert: {
+          id?: string;
+          format_code: string;
+          format_name: string;
+          description?: string | null;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+          created_by?: string | null;
+        };
+        Update: {
+          id?: string;
+          format_code?: string;
+          format_name?: string;
+          description?: string | null;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+          created_by?: string | null;
+        };
+      };
+      unit_configurations: {
+        Row: {
+          id: string;
+          unit_id: string;
+          default_product_id: string | null;
+          default_license_id: string | null;
+          default_wh_format_id: string | null;
+          default_storage: string | null;
+          default_country_of_origin: string | null;
+          weight_unit: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        Insert: {
+          id?: string;
+          unit_id: string;
+          default_product_id?: string | null;
+          default_license_id?: string | null;
+          default_wh_format_id?: string | null;
+          default_storage?: string | null;
+          default_country_of_origin?: string | null;
+          weight_unit?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          id?: string;
+          unit_id?: string;
+          default_product_id?: string | null;
+          default_license_id?: string | null;
+          default_wh_format_id?: string | null;
+          default_storage?: string | null;
+          default_country_of_origin?: string | null;
+          weight_unit?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+      };
+      user_authorized_units: {
+        Row: {
+          user_id: string;
+          unit_id: string;
+          created_at: string;
+          assigned_by: string | null;
+        };
+        Insert: {
+          user_id: string;
+          unit_id: string;
+          created_at?: string;
+          assigned_by?: string | null;
+        };
+        Update: {
+          user_id?: string;
+          unit_id?: string;
+          created_at?: string;
+          assigned_by?: string | null;
+        };
+      };
+      containers: {
+        Row: {
+          id: string;
+          product_id: string;
+          batch_id: string;
+          unit_id: string;
+          container_no: string;
+          container_sequence: number | null;
+          total_containers: number | null;
+          gross_weight: number;
+          tare_weight: number;
+          net_weight: number;
+          weight_unit: string;
+          submission_id: string | null;
+          qr_record_id: string | null;
+          created_by: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          product_id: string;
+          batch_id: string;
+          unit_id: string;
+          container_no: string;
+          container_sequence?: number | null;
+          total_containers?: number | null;
+          gross_weight: number;
+          tare_weight: number;
+          net_weight: number;
+          weight_unit?: string;
+          submission_id?: string | null;
+          qr_record_id?: string | null;
+          created_by: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          product_id?: string;
+          batch_id?: string;
+          unit_id?: string;
+          container_no?: string;
+          container_sequence?: number | null;
+          total_containers?: number | null;
+          gross_weight?: number;
+          tare_weight?: number;
+          net_weight?: number;
+          weight_unit?: string;
+          submission_id?: string | null;
+          qr_record_id?: string | null;
+          created_by?: string;
+          created_at?: string;
         };
       };
       traceability_idempotency: {
@@ -462,6 +769,21 @@ export interface Database {
           p_qr_payload: Json;
           p_qr_payload_version: string;
           p_submission_values: Json;
+          p_unit_id?: string | null;
+          p_product_id?: string | null;
+          p_batch_id?: string | null;
+          p_license_id?: string | null;
+          p_wh_format_id?: string | null;
+          p_container_no?: string | null;
+          p_container_sequence?: number | null;
+          p_total_containers?: number | null;
+          p_gross_weight?: number | null;
+          p_tare_weight?: number | null;
+          p_net_weight?: number | null;
+          p_weight_unit?: string;
+          p_idempotency_key?: string | null;
+          p_request_hash?: string | null;
+          p_legacy_request_hash?: string | null;
         };
         Returns: string;
       };
